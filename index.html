@@ -159,18 +159,63 @@
       transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.3s ease;
     }
 
-    /* Shake animation for the No button on mobile tap */
+    /* Shake + shrink animation for No button */
     @keyframes noShake {
-      0%, 100% { transform: var(--btn-translate, translate(0,0)) rotate(0deg); }
-      15% { transform: var(--btn-translate, translate(0,0)) rotate(-12deg) scale(0.9); }
-      30% { transform: var(--btn-translate, translate(0,0)) rotate(10deg) scale(0.85); }
-      45% { transform: var(--btn-translate, translate(0,0)) rotate(-8deg) scale(0.9); }
-      60% { transform: var(--btn-translate, translate(0,0)) rotate(6deg) scale(0.95); }
-      75% { transform: var(--btn-translate, translate(0,0)) rotate(-3deg); }
+      0%   { transform: var(--btn-translate, translate(0,0)) rotate(0deg) scale(1); }
+      10%  { transform: var(--btn-translate, translate(0,0)) rotate(-15deg) scale(0.75); }
+      20%  { transform: var(--btn-translate, translate(0,0)) rotate(12deg) scale(0.7); }
+      30%  { transform: var(--btn-translate, translate(0,0)) rotate(-10deg) scale(0.75); }
+      40%  { transform: var(--btn-translate, translate(0,0)) rotate(8deg) scale(0.8); }
+      55%  { transform: var(--btn-translate, translate(0,0)) rotate(-5deg) scale(0.85); }
+      70%  { transform: var(--btn-translate, translate(0,0)) rotate(3deg) scale(0.9); }
+      85%  { transform: var(--btn-translate, translate(0,0)) rotate(-1deg) scale(0.95); }
+      100% { transform: var(--btn-translate, translate(0,0)) rotate(0deg) scale(1); }
     }
 
     .btn-no.shaking {
-      animation: noShake 0.5s ease-in-out;
+      animation: noShake 0.6s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+    }
+
+    /* Card jolt when No is tapped */
+    @keyframes cardJolt {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px) rotate(-0.5deg); }
+      40% { transform: translateX(8px) rotate(0.5deg); }
+      60% { transform: translateX(-4px) rotate(-0.3deg); }
+      80% { transform: translateX(4px) rotate(0.3deg); }
+    }
+
+    .card.jolting {
+      animation: cardJolt 0.4s ease-in-out;
+    }
+
+    /* Sad emoji particles that burst from the No button */
+    .sad-particle {
+      position: fixed;
+      font-size: 1.8rem;
+      pointer-events: none;
+      z-index: 20;
+      animation: sadBurst 0.9s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+    }
+
+    @keyframes sadBurst {
+      0% {
+        opacity: 1;
+        transform: translate(0, 0) scale(1) rotate(0deg);
+      }
+      50% {
+        opacity: 1;
+        transform: translate(var(--dx), var(--dy)) scale(1.3) rotate(180deg);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(var(--dx2), var(--dy2)) scale(0.3) rotate(360deg);
+      }
+    }
+
+    /* Red flash overlay on the No button */
+    .btn-no.flash {
+      box-shadow: 0 0 0 4px rgba(244, 67, 54, 0.6), 0 0 25px rgba(244, 67, 54, 0.4);
     }
 
     /* Success screen */
@@ -328,33 +373,79 @@
       }
     }
 
-    // Play a shake animation on the No button (for mobile taps)
+    // --- Animations when pressing No ---
+
+    const sadEmojis = ['💔', '😢', '😭', '🥺', '😿', '💧', '🙁', '😞'];
+    const card = document.querySelector('.card');
+
     function shakeNo() {
       btnNo.style.setProperty('--btn-translate', lastTranslate);
       btnNo.classList.remove('shaking');
-      // Force reflow so the animation restarts
       void btnNo.offsetWidth;
       btnNo.classList.add('shaking');
+
+      // Red flash on the button
+      btnNo.classList.add('flash');
+      setTimeout(() => btnNo.classList.remove('flash'), 400);
+
+      // Jolt the whole card
+      card.classList.remove('jolting');
+      void card.offsetWidth;
+      card.classList.add('jolting');
+    }
+
+    // Burst sad emoji particles from the button position
+    function burstSadEmojis() {
+      const rect = btnNo.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+
+      const count = 6 + Math.floor(Math.random() * 4);
+      for (let i = 0; i < count; i++) {
+        const el = document.createElement('span');
+        el.classList.add('sad-particle');
+        el.textContent = sadEmojis[Math.floor(Math.random() * sadEmojis.length)];
+
+        // Random burst direction
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.6;
+        const dist = 60 + Math.random() * 60;
+        const dist2 = dist + 30 + Math.random() * 40;
+        const dx = Math.cos(angle) * dist;
+        const dy = Math.sin(angle) * dist;
+        const dx2 = Math.cos(angle) * dist2;
+        const dy2 = Math.sin(angle) * dist2 + 40; // gravity drift
+
+        el.style.left = cx + 'px';
+        el.style.top = cy + 'px';
+        el.style.setProperty('--dx', dx + 'px');
+        el.style.setProperty('--dy', dy + 'px');
+        el.style.setProperty('--dx2', dx2 + 'px');
+        el.style.setProperty('--dy2', dy2 + 'px');
+        el.style.animationDelay = (i * 30) + 'ms';
+
+        document.body.appendChild(el);
+        el.addEventListener('animationend', () => el.remove());
+      }
     }
 
     btnNo.addEventListener('animationend', () => {
       btnNo.classList.remove('shaking');
     });
 
-    // --- Handle clicks & touches on No ---
-    // On mobile: first tap shakes + runs away, only sayYes after giving up
-    // On desktop: mouseover already handles it, click goes to sayYes
+    card.addEventListener('animationend', () => {
+      card.classList.remove('jolting');
+    });
 
+    // --- Handle clicks & touches on No ---
     btnNo.addEventListener('click', function (e) {
-      // If "gave up" state, accept it
       if (growCount >= noTexts.length) {
         sayYes();
         return;
       }
-      // On touch devices the mouseover won't fire, so treat click as a dodge
+      // Shake button, jolt card, burst sad emojis, then jump away
       shakeNo();
-      // Small delay so the shake is visible before it jumps
-      setTimeout(runAway, 250);
+      burstSadEmojis();
+      setTimeout(runAway, 350);
       e.preventDefault();
     });
 

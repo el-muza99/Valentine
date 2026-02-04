@@ -156,7 +156,21 @@
       background: linear-gradient(135deg, #b0bec5, #90a4ae);
       color: white;
       box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
-      transition: all 0.15s ease;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.3s ease;
+    }
+
+    /* Shake animation for the No button on mobile tap */
+    @keyframes noShake {
+      0%, 100% { transform: var(--btn-translate, translate(0,0)) rotate(0deg); }
+      15% { transform: var(--btn-translate, translate(0,0)) rotate(-12deg) scale(0.9); }
+      30% { transform: var(--btn-translate, translate(0,0)) rotate(10deg) scale(0.85); }
+      45% { transform: var(--btn-translate, translate(0,0)) rotate(-8deg) scale(0.9); }
+      60% { transform: var(--btn-translate, translate(0,0)) rotate(6deg) scale(0.95); }
+      75% { transform: var(--btn-translate, translate(0,0)) rotate(-3deg); }
+    }
+
+    .btn-no.shaking {
+      animation: noShake 0.5s ease-in-out;
     }
 
     /* Success screen */
@@ -235,8 +249,7 @@
           Yes! 💗
         </button>
         <button class="btn btn-no" id="btnNo"
-          onmouseover="runAway()"
-          onclick="sayYes()">
+          onmouseover="runAway()">
           No 😢
         </button>
       </div>
@@ -278,7 +291,11 @@
 
     // ---------- "No" button running away ----------
     const btnNo = document.getElementById('btnNo');
+    const btnYes = document.getElementById('btnYes');
     let growCount = 0;
+    let lastTranslate = 'translate(0px, 0px)';
+
+    const noTexts = ['No 😢', 'Are you sure? 🥺', 'Really?? 😭', 'Think again! 💔', 'Please? 🥹', 'Pretty please 🙏', '😢😢😢'];
 
     function runAway() {
       const card = document.querySelector('.card');
@@ -293,16 +310,16 @@
       const randomX = Math.random() * maxX - maxX / 2;
       const randomY = Math.random() * maxY - maxY / 2;
 
-      btnNo.style.transform = `translate(${randomX}px, ${randomY}px)`;
+      lastTranslate = `translate(${randomX}px, ${randomY}px)`;
+      btnNo.style.setProperty('--btn-translate', lastTranslate);
+      btnNo.style.transform = lastTranslate;
 
-      // Also grow the Yes button each time 😄
+      // Also grow the Yes button each time
       growCount++;
-      const yesBtn = document.getElementById('btnYes');
       const newScale = 1 + growCount * 0.08;
-      yesBtn.style.transform = `scale(${Math.min(newScale, 1.6)})`;
+      btnYes.style.transform = `scale(${Math.min(newScale, 1.6)})`;
 
       // After a few tries, change the No button text
-      const noTexts = ['No 😢', 'Are you sure? 🥺', 'Really?? 😭', 'Think again! 💔', 'Please? 🥹', 'Pretty please 🙏', '😢😢😢'];
       if (growCount < noTexts.length) {
         btnNo.textContent = noTexts[growCount];
       } else {
@@ -311,13 +328,48 @@
       }
     }
 
+    // Play a shake animation on the No button (for mobile taps)
+    function shakeNo() {
+      btnNo.style.setProperty('--btn-translate', lastTranslate);
+      btnNo.classList.remove('shaking');
+      // Force reflow so the animation restarts
+      void btnNo.offsetWidth;
+      btnNo.classList.add('shaking');
+    }
+
+    btnNo.addEventListener('animationend', () => {
+      btnNo.classList.remove('shaking');
+    });
+
+    // --- Handle clicks & touches on No ---
+    // On mobile: first tap shakes + runs away, only sayYes after giving up
+    // On desktop: mouseover already handles it, click goes to sayYes
+
+    btnNo.addEventListener('click', function (e) {
+      // If "gave up" state, accept it
+      if (growCount >= noTexts.length) {
+        sayYes();
+        return;
+      }
+      // On touch devices the mouseover won't fire, so treat click as a dodge
+      shakeNo();
+      // Small delay so the shake is visible before it jumps
+      setTimeout(runAway, 250);
+      e.preventDefault();
+    });
+
+    // Prevent touch-hold context menus
+    btnNo.addEventListener('touchstart', function (e) {
+      e.preventDefault();
+    }, { passive: false });
+
     // ---------- Yes handler ----------
     function sayYes() {
       document.getElementById('question').style.display = 'none';
       const success = document.getElementById('success');
       success.style.display = 'flex';
 
-      // 🎊 Confetti burst!
+      // Confetti burst!
       launchConfetti();
 
       // Change background to something extra magical

@@ -437,22 +437,39 @@
     });
 
     // --- Handle clicks & touches on No ---
-    btnNo.addEventListener('click', function (e) {
+
+    function handleNo() {
       if (growCount >= noTexts.length) {
         sayYes();
         return;
       }
-      // Shake button, jolt card, burst sad emojis, then jump away
       shakeNo();
       burstSadEmojis();
       setTimeout(runAway, 350);
+    }
+
+    // Track whether a touch happened so we can skip the duplicate click
+    let touchedNo = false;
+
+    btnNo.addEventListener('touchend', function (e) {
       e.preventDefault();
+      touchedNo = true;
+      handleNo();
     });
 
-    // Prevent touch-hold context menus
     btnNo.addEventListener('touchstart', function (e) {
+      // Prevent long-press context menu / text selection
       e.preventDefault();
     }, { passive: false });
+
+    btnNo.addEventListener('click', function (e) {
+      // Skip if this click was generated from a touch (already handled)
+      if (touchedNo) {
+        touchedNo = false;
+        return;
+      }
+      handleNo();
+    });
 
     // ---------- Yes handler ----------
     function sayYes() {
